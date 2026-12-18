@@ -1,5 +1,16 @@
-name: ThatSocks
+name: ThighHighs
 version: '1.0'
-main: me.junioraww.thatsocks.Main
+main: me.junioraww.thighs.Main
 api-version: '1.21'
 folia-supported: true
+
+permissions:
+  thighs.use:
+    description: Allows wearing socks
+    default: true
+  thighs.colors:
+    description: Allows choosing specific sock colors
+    default: true
+  thighs.admin:
+    description: Allows reloading ThighHighs configuration
+    default: op

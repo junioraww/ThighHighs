@@ -1,0 +1,46 @@
+mineskin:
+  api-key: ""
+  user-agent: "ThighHighs/1.0"
+
+commands:
+  - "thighs"
+  - "highs"
+  - "socks"
+
+cooldown:
+  success: 5
+  error: 15
+
+colors:
+  WHITE: [255, 255, 255]
+  BLACK: [0, 0, 0]
+  RED: [220, 20, 60]
+  BLUE: [30, 144, 255]
+  YELLOW: [255, 215, 0]
+  ORANGE: [255, 165, 0]
+  PINK: [255, 105, 180]
+  LIME: [50, 205, 50]
+  PURPLE: [128, 0, 128]
+  CYAN: [0, 255, 255]
+  BROWN: [139, 69, 19]
+  NAVY: [0, 0, 128]
+  GRAY: [128, 128, 128]
+  PASTEL_RED: [255, 153, 153]
+  PASTEL_BLUE: [173, 216, 230]
+  PASTEL_GREEN: [144, 238, 144]
+  SILVER: [192, 192, 192]
+  MAGENTA: [255, 0, 255]
+
+messages:
+  processing: "<yellow>Обработка скина...</yellow>"
+  already-processing: "<red>Запрос еще выполняется...</red>"
+  cooldown: "<red>Подождите <seconds> сек.</red>"
+  success: "<green>Готово! Скин обновлен.</green>"
+  reset-success: "<green>Исходный скин возвращен!</green>"
+  no-skin: "<red>Не удалось получить ваш скин.</red>"
+  no-previous-skin: "<red>У вас нет сохраненного исходного скина.</red>"
+  error: "<red>Ошибка: <error></red>"
+  unknown-color: "<red>Неизвестный цвет: <color></red>"
+  no-permission: "<red>У вас нет прав на использование этой команды.</red>"
+  players-only: "<red>Команда доступна только игрокам.</red>"
+  reload-success: "<green>Конфигурация успешно перезагружена.</green>"

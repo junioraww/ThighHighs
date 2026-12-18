@@ -1,0 +1,191 @@
+package me.junioraww.thighs.command;
+
+import com.destroystokyo.paper.profile.PlayerProfile;
+import me.junioraww.thighs.Main;
+import me.junioraww.thighs.config.PluginConfig;
+import me.junioraww.thighs.service.MineSkinService;
+import me.junioraww.thighs.service.SkinManager;
+import me.junioraww.thighs.service.SocksRenderer;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.profile.PlayerTextures;
+
+import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.URL;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+
+public class SocksCommandHandler {
+  private final Main plugin;
+  private final PluginConfig config;
+  private final SkinManager skinManager;
+  private final SocksRenderer socksRenderer;
+  private final MineSkinService mineSkinService;
+
+  public SocksCommandHandler(Main plugin, PluginConfig config, SkinManager skinManager, SocksRenderer socksRenderer, MineSkinService mineSkinService) {
+    this.plugin = plugin;
+    this.config = config;
+    this.skinManager = skinManager;
+    this.socksRenderer = socksRenderer;
+    this.mineSkinService = mineSkinService;
+  }
+
+  public void handle(CommandSender sender, String label, String[] args) {
+    if (args.length > 0 && args[0].equalsIgnoreCase("reload")) {
+      if (!sender.hasPermission("thighs.admin")) {
+        sender.sendMessage(config.getMessage("no-permission"));
+        return;
+      }
+
+      plugin.reload();
+      sender.sendMessage(config.getMessage("reload-success"));
+      return;
+    }
+
+    if (!(sender instanceof Player player)) {
+      sender.sendMessage(config.getMessage("players-only"));
+      return;
+    }
+
+    if (!player.hasPermission("thighs.use")) {
+      player.sendMessage(config.getMessage("no-permission"));
+      return;
+    }
+
+    if (args.length > 0 && (args[0].equalsIgnoreCase("off") || args[0].equalsIgnoreCase("reset"))) {
+      String messageKey = skinManager.restoreOriginalSkin(player) ? "reset-success" : "no-previous-skin";
+      player.sendMessage(config.getMessage(messageKey));
+      return;
+    }
+
+    UUID uuid = player.getUniqueId();
+
+    if (skinManager.isProcessing(uuid)) {
+      player.sendMessage(config.getMessage("already-processing"));
+      return;
+    }
+
+    if (skinManager.isOnCooldown(uuid)) {
+      long remaining = skinManager.getRemainingCooldownSeconds(uuid);
+      player.sendMessage(config.getMessage("cooldown", Placeholder.unparsed("seconds", String.valueOf(remaining))));
+      return;
+    }
+
+    List<Color> requestedColors = parseColors(player, args);
+    if (requestedColors == null) return;
+
+    PlayerProfile profile = player.getPlayerProfile();
+    URL skinUrl = profile.getTextures().getSkin();
+    if (skinUrl == null) {
+      player.sendMessage(config.getMessage("no-skin"));
+      return;
+    }
+
+    String variant = (profile.getTextures().getSkinModel() == PlayerTextures.SkinModel.SLIM) ? "slim" : "classic";
+    String playerName = player.getName();
+
+    skinManager.backupOriginalSkin(player);
+    skinManager.setProcessing(uuid, true);
+    player.sendMessage(config.getMessage("processing"));
+
+    CompletableFuture
+      .supplyAsync(() -> renderSkinPng(skinUrl, requestedColors), mineSkinService.getExecutor())
+      .thenCompose(pngBytes -> mineSkinService.upload(pngBytes, playerName, variant))
+      .whenComplete((result, ex) -> {
+        skinManager.setProcessing(uuid, false);
+
+        if (ex == null) {
+          skinManager.setCooldown(uuid, config.getCooldownSuccess());
+          if (player.isOnline()) {
+            skinManager.applySkin(player, result.value(), result.signature());
+            player.sendMessage(config.getMessage("success"));
+          }
+          return;
+        }
+
+        skinManager.setCooldown(uuid, config.getCooldownError());
+        if (player.isOnline()) {
+          String errorMsg = unwrapMessage(ex);
+          player.sendMessage(config.getMessage("error", Placeholder.unparsed("error", errorMsg)));
+        }
+      });
+  }
+
+  private List<Color> parseColors(Player player, String[] args) {
+    if (args.length == 0) return List.of();
+
+    if (!player.hasPermission("thighs.colors")) {
+      player.sendMessage(config.getMessage("no-permission"));
+      return null;
+    }
+
+    List<Color> colors = new ArrayList<>(args.length);
+    for (String arg : args) {
+      Color color = config.getColor(arg);
+      if (color == null) {
+        player.sendMessage(config.getMessage("unknown-color", Placeholder.unparsed("color", arg)));
+        return null;
+      }
+      colors.add(color);
+    }
+    return colors;
+  }
+
+  private byte[] renderSkinPng(URL skinUrl, List<Color> requestedColors) {
+    try {
+      BufferedImage skinImage = ImageIO.read(skinUrl);
+      if (skinImage == null) throw new IOException("Failed to decode skin image");
+
+      BufferedImage renderedImage = socksRenderer.render(skinImage, requestedColors);
+
+      ByteArrayOutputStream baos = new ByteArrayOutputStream();
+      ImageIO.write(renderedImage, "png", baos);
+      return baos.toByteArray();
+    } catch (IOException e) {
+      throw new CompletionException(e);
+    }
+  }
+
+  private String unwrapMessage(Throwable ex) {
+    Throwable cause = ex;
+    while (cause instanceof CompletionException && cause.getCause() != null) {
+      cause = cause.getCause();
+    }
+    return cause.getMessage() != null ? cause.getMessage() : "unknown";
+  }
+
+  public List<String> tabComplete(CommandSender sender, String alias, String[] args) {
+    if (args.length == 1) {
+      List<String> suggestions = new ArrayList<>();
+      String prefix = args[0].toLowerCase();
+
+      if ("off".startsWith(prefix)) suggestions.add("off");
+      if ("reset".startsWith(prefix)) suggestions.add("reset");
+      if (sender.hasPermission("thighs.admin") && "reload".startsWith(prefix)) suggestions.add("reload");
+
+      if (sender.hasPermission("thighs.colors")) colors(suggestions, prefix);
+      return suggestions;
+    }
+
+    if (args.length > 1 && sender.hasPermission("thighs.colors")) {
+      List<String> suggestions = new ArrayList<>();
+      String prefix = args[args.length - 1].toLowerCase();
+      colors(suggestions, prefix);
+      return suggestions;
+    }
+
+    return Collections.emptyList();
+  }
+
+  private void colors(List<String> suggestions, String prefix) {
+    for (String colorName : config.getColors().keySet()) {
+      if (colorName.toLowerCase().startsWith(prefix)) suggestions.add(colorName.toLowerCase());
+    }
+  }
+}
