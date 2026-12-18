@@ -1,8 +1,5 @@
 package me.junioraww.thighs.config;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.MiniMessage;
-import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -14,12 +11,11 @@ public class PluginConfig {
   private final JavaPlugin plugin;
   private String apiKey;
   private String userAgent;
+  private String defaultLocale;
   private List<String> commands;
   private long cooldownSuccess;
   private long cooldownError;
   private final Map<String, Color> colors = new LinkedHashMap<>();
-  private final Map<String, String> messages = new HashMap<>();
-  private final MiniMessage miniMessage = MiniMessage.miniMessage();
 
   public PluginConfig(JavaPlugin plugin) {
     this.plugin = plugin;
@@ -33,6 +29,7 @@ public class PluginConfig {
 
     this.apiKey = config.getString("mineskin.api-key", "");
     this.userAgent = config.getString("mineskin.user-agent", "ThighHighs/1.0");
+    this.defaultLocale = config.getString("default-locale", "en").toLowerCase(Locale.ROOT).replace('-', '_');
 
     List<String> configuredCommands = config.getStringList("commands");
     if (configuredCommands.isEmpty()) {
@@ -49,7 +46,7 @@ public class PluginConfig {
       for (String colorName : colorsSection.getKeys(false)) {
         List<Integer> rgb = colorsSection.getIntegerList(colorName);
         if (rgb.size() == 3) {
-          colors.put(colorName.toUpperCase(), new Color(rgb.get(0), rgb.get(1), rgb.get(2)));
+          colors.put(colorName.toUpperCase(Locale.ROOT), new Color(rgb.get(0), rgb.get(1), rgb.get(2)));
         }
       }
     }
@@ -62,14 +59,6 @@ public class PluginConfig {
       this.colors.put("YELLOW", new Color(255, 215, 0));
       this.colors.put("PINK", new Color(255, 105, 180));
     }
-
-    this.messages.clear();
-    ConfigurationSection messagesSection = config.getConfigurationSection("messages");
-    if (messagesSection != null) {
-      for (String key : messagesSection.getKeys(false)) {
-        messages.put(key, messagesSection.getString(key, ""));
-      }
-    }
   }
 
   public String getApiKey() {
@@ -78,6 +67,10 @@ public class PluginConfig {
 
   public String getUserAgent() {
     return userAgent;
+  }
+
+  public String getDefaultLocale() {
+    return defaultLocale;
   }
 
   public List<String> getCommands() {
@@ -98,11 +91,6 @@ public class PluginConfig {
 
   public Color getColor(String name) {
     if (name == null) return null;
-    return colors.get(name.toUpperCase());
-  }
-
-  public Component getMessage(String key, TagResolver... tags) {
-    String raw = messages.getOrDefault(key, key);
-    return miniMessage.deserialize(raw, tags);
+    return colors.get(name.toUpperCase(Locale.ROOT));
   }
 }

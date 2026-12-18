@@ -2,6 +2,7 @@ package me.junioraww.thighs.command;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
 import me.junioraww.thighs.Main;
+import me.junioraww.thighs.config.LocaleManager;
 import me.junioraww.thighs.config.PluginConfig;
 import me.junioraww.thighs.service.MineSkinService;
 import me.junioraww.thighs.service.SkinManager;
@@ -24,13 +25,15 @@ import java.util.concurrent.CompletionException;
 public class SocksCommandHandler {
   private final Main plugin;
   private final PluginConfig config;
+  private final LocaleManager localeManager;
   private final SkinManager skinManager;
   private final SocksRenderer socksRenderer;
   private final MineSkinService mineSkinService;
 
-  public SocksCommandHandler(Main plugin, PluginConfig config, SkinManager skinManager, SocksRenderer socksRenderer, MineSkinService mineSkinService) {
+  public SocksCommandHandler(Main plugin, PluginConfig config, LocaleManager localeManager, SkinManager skinManager, SocksRenderer socksRenderer, MineSkinService mineSkinService) {
     this.plugin = plugin;
     this.config = config;
+    this.localeManager = localeManager;
     this.skinManager = skinManager;
     this.socksRenderer = socksRenderer;
     this.mineSkinService = mineSkinService;
@@ -39,41 +42,41 @@ public class SocksCommandHandler {
   public void handle(CommandSender sender, String label, String[] args) {
     if (args.length > 0 && args[0].equalsIgnoreCase("reload")) {
       if (!sender.hasPermission("thighs.admin")) {
-        sender.sendMessage(config.getMessage("no-permission"));
+        sender.sendMessage(localeManager.getMessage(sender, "no-permission"));
         return;
       }
 
       plugin.reload();
-      sender.sendMessage(config.getMessage("reload-success"));
+      sender.sendMessage(localeManager.getMessage(sender, "reload-success"));
       return;
     }
 
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(config.getMessage("players-only"));
+      sender.sendMessage(localeManager.getMessage(sender, "players-only"));
       return;
     }
 
     if (!player.hasPermission("thighs.use")) {
-      player.sendMessage(config.getMessage("no-permission"));
+      player.sendMessage(localeManager.getMessage(player, "no-permission"));
       return;
     }
 
     if (args.length > 0 && (args[0].equalsIgnoreCase("off") || args[0].equalsIgnoreCase("reset"))) {
       String messageKey = skinManager.restoreOriginalSkin(player) ? "reset-success" : "no-previous-skin";
-      player.sendMessage(config.getMessage(messageKey));
+      player.sendMessage(localeManager.getMessage(player, messageKey));
       return;
     }
 
     UUID uuid = player.getUniqueId();
 
     if (skinManager.isProcessing(uuid)) {
-      player.sendMessage(config.getMessage("already-processing"));
+      player.sendMessage(localeManager.getMessage(player, "already-processing"));
       return;
     }
 
     if (skinManager.isOnCooldown(uuid)) {
       long remaining = skinManager.getRemainingCooldownSeconds(uuid);
-      player.sendMessage(config.getMessage("cooldown", Placeholder.unparsed("seconds", String.valueOf(remaining))));
+      player.sendMessage(localeManager.getMessage(player, "cooldown", Placeholder.unparsed("seconds", String.valueOf(remaining))));
       return;
     }
 
@@ -83,7 +86,7 @@ public class SocksCommandHandler {
     PlayerProfile profile = player.getPlayerProfile();
     URL skinUrl = profile.getTextures().getSkin();
     if (skinUrl == null) {
-      player.sendMessage(config.getMessage("no-skin"));
+      player.sendMessage(localeManager.getMessage(player, "no-skin"));
       return;
     }
 
@@ -92,7 +95,7 @@ public class SocksCommandHandler {
 
     skinManager.backupOriginalSkin(player);
     skinManager.setProcessing(uuid, true);
-    player.sendMessage(config.getMessage("processing"));
+    player.sendMessage(localeManager.getMessage(player, "processing"));
 
     CompletableFuture
       .supplyAsync(() -> renderSkinPng(skinUrl, requestedColors), mineSkinService.getExecutor())
@@ -104,7 +107,7 @@ public class SocksCommandHandler {
           skinManager.setCooldown(uuid, config.getCooldownSuccess());
           if (player.isOnline()) {
             skinManager.applySkin(player, result.value(), result.signature());
-            player.sendMessage(config.getMessage("success"));
+            player.sendMessage(localeManager.getMessage(player, "success"));
           }
           return;
         }
@@ -112,7 +115,7 @@ public class SocksCommandHandler {
         skinManager.setCooldown(uuid, config.getCooldownError());
         if (player.isOnline()) {
           String errorMsg = unwrapMessage(ex);
-          player.sendMessage(config.getMessage("error", Placeholder.unparsed("error", errorMsg)));
+          player.sendMessage(localeManager.getMessage(player, "error", Placeholder.unparsed("error", errorMsg)));
         }
       });
   }
@@ -121,7 +124,7 @@ public class SocksCommandHandler {
     if (args.length == 0) return List.of();
 
     if (!player.hasPermission("thighs.colors")) {
-      player.sendMessage(config.getMessage("no-permission"));
+      player.sendMessage(localeManager.getMessage(player, "no-permission"));
       return null;
     }
 
@@ -129,7 +132,7 @@ public class SocksCommandHandler {
     for (String arg : args) {
       Color color = config.getColor(arg);
       if (color == null) {
-        player.sendMessage(config.getMessage("unknown-color", Placeholder.unparsed("color", arg)));
+        player.sendMessage(localeManager.getMessage(player, "unknown-color", Placeholder.unparsed("color", arg)));
         return null;
       }
       colors.add(color);
