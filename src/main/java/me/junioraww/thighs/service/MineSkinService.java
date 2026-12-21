@@ -139,9 +139,8 @@ public class MineSkinService {
       }
 
       JsonObject json = parseAndValidateResponse(response);
-      if (json.has("skin") && json.get("skin").isJsonObject()) {
+      if (json.has("skin") && json.get("skin").isJsonObject())
         return json.getAsJsonObject("skin");
-      }
 
       if (json.has("job") && json.get("job").isJsonObject()) {
         JsonObject job = json.getAsJsonObject("job");

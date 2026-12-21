@@ -12,6 +12,8 @@ public class PluginConfig {
   private String apiKey;
   private String userAgent;
   private String defaultLocale;
+  private boolean defaultSkinsEnabled;
+  private String defaultSkinsManifestUrl;
   private List<String> commands;
   private long cooldownSuccess;
   private long cooldownError;
@@ -30,11 +32,11 @@ public class PluginConfig {
     this.apiKey = config.getString("mineskin.api-key", "");
     this.userAgent = config.getString("mineskin.user-agent", "ThighHighs/1.0");
     this.defaultLocale = config.getString("default-locale", "en").toLowerCase(Locale.ROOT).replace('-', '_');
+    this.defaultSkinsEnabled = config.getBoolean("default-skins.enabled", true);
+    this.defaultSkinsManifestUrl = config.getString("default-skins.manifest-url", "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json");
 
     List<String> configuredCommands = config.getStringList("commands");
-    if (configuredCommands.isEmpty()) {
-      configuredCommands = List.of("thighs", "highs", "socks");
-    }
+    if (configuredCommands.isEmpty()) configuredCommands = List.of("thighs", "highs", "socks");
     this.commands = Collections.unmodifiableList(configuredCommands);
 
     this.cooldownSuccess = config.getLong("cooldown.success", 5L) * 1000L;
@@ -45,9 +47,7 @@ public class PluginConfig {
     if (colorsSection != null) {
       for (String colorName : colorsSection.getKeys(false)) {
         List<Integer> rgb = colorsSection.getIntegerList(colorName);
-        if (rgb.size() == 3) {
-          colors.put(colorName.toUpperCase(Locale.ROOT), new Color(rgb.get(0), rgb.get(1), rgb.get(2)));
-        }
+        if (rgb.size() == 3) colors.put(colorName.toUpperCase(Locale.ROOT), new Color(rgb.get(0), rgb.get(1), rgb.get(2)));
       }
     }
 
@@ -71,6 +71,14 @@ public class PluginConfig {
 
   public String getDefaultLocale() {
     return defaultLocale;
+  }
+
+  public boolean isDefaultSkinsEnabled() {
+    return defaultSkinsEnabled;
+  }
+
+  public String getDefaultSkinsManifestUrl() {
+    return defaultSkinsManifestUrl;
   }
 
   public List<String> getCommands() {

@@ -4,6 +4,10 @@ mineskin:
 
 default-locale: "en"
 
+default-skins:
+  enabled: true
+  manifest-url: "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
+
 commands:
   - "thighs"
   - "highs"

@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class SkinManager implements Listener {
+  private static final ProfileProperty NO_SKIN = new ProfileProperty("textures", "");
   private final JavaPlugin plugin;
   private final Map<UUID, Long> cooldowns = new ConcurrentHashMap<>();
   private final Map<UUID, Boolean> processing = new ConcurrentHashMap<>();
@@ -58,35 +59,42 @@ public class SkinManager implements Listener {
     if (originalSkins.containsKey(uuid)) return;
 
     PlayerProfile profile = player.getPlayerProfile();
-
     for (ProfileProperty prop : profile.getProperties()) {
       if ("textures".equalsIgnoreCase(prop.getName())) {
         originalSkins.put(uuid, new ProfileProperty("textures", prop.getValue(), prop.getSignature()));
-        break;
+        return;
       }
     }
+    originalSkins.put(uuid, NO_SKIN);
   }
 
   public boolean restoreOriginalSkin(Player player) {
     UUID uuid = player.getUniqueId();
     ProfileProperty original = originalSkins.remove(uuid);
-
     if (original == null) return false;
 
-    applySkin(player, original.getValue(), original.getSignature());
+    if (original == NO_SKIN) clearSkin(player);
+    else applySkin(player, original.getValue(), original.getSignature());
     return true;
   }
 
   public void applySkin(Player player, String value, String signature) {
+    updateProfile(player, new ProfileProperty("textures", value, signature));
+  }
+
+  private void clearSkin(Player player) {
+    updateProfile(player, null);
+  }
+
+  private void updateProfile(Player player, ProfileProperty textures) {
     if (!player.isOnline()) return;
 
     player.getScheduler().run(plugin, task -> {
       if (!player.isOnline()) return;
 
-      ProfileProperty textures = new ProfileProperty("textures", value, signature);
       PlayerProfile profile = player.getPlayerProfile();
       profile.clearProperties();
-      profile.setProperty(textures);
+      if (textures != null) profile.setProperty(textures);
       player.setPlayerProfile(profile);
 
       for (Player online : Bukkit.getOnlinePlayers()) {

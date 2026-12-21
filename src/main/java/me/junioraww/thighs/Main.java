@@ -4,6 +4,7 @@ import me.junioraww.thighs.command.DynamicCommandRegistrar;
 import me.junioraww.thighs.command.SocksCommandHandler;
 import me.junioraww.thighs.config.LocaleManager;
 import me.junioraww.thighs.config.PluginConfig;
+import me.junioraww.thighs.service.DefaultSkins;
 import me.junioraww.thighs.service.MineSkinService;
 import me.junioraww.thighs.service.SkinManager;
 import me.junioraww.thighs.service.SocksRenderer;
@@ -16,6 +17,7 @@ public class Main extends JavaPlugin {
   private SkinManager skinManager;
   private SocksRenderer socksRenderer;
   private MineSkinService mineSkinService;
+  private DefaultSkins defaultSkins;
   private SocksCommandHandler commandHandler;
   private DynamicCommandRegistrar commandRegistrar;
 
@@ -29,10 +31,12 @@ public class Main extends JavaPlugin {
     this.skinManager = new SkinManager(this);
     this.socksRenderer = new SocksRenderer(pluginConfig);
     this.mineSkinService = new MineSkinService(pluginConfig);
-    this.commandHandler = new SocksCommandHandler(this, pluginConfig, localeManager, skinManager, socksRenderer, mineSkinService);
+    this.defaultSkins = new DefaultSkins(this, pluginConfig, mineSkinService.getExecutor());
+    this.commandHandler = new SocksCommandHandler(this, pluginConfig, localeManager, skinManager, socksRenderer, mineSkinService, defaultSkins);
     this.commandRegistrar = new DynamicCommandRegistrar(this, pluginConfig, commandHandler);
 
     getServer().getPluginManager().registerEvents(skinManager, this);
+    this.defaultSkins.ensureDownloaded();
     this.commandRegistrar.register();
   }
 
@@ -47,6 +51,7 @@ public class Main extends JavaPlugin {
   public void reload() {
     this.pluginConfig.load();
     this.localeManager.load();
+    this.defaultSkins.ensureDownloaded();
     this.commandRegistrar.register();
   }
 

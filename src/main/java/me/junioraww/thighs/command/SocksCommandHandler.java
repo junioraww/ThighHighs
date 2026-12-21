@@ -4,6 +4,7 @@ import com.destroystokyo.paper.profile.PlayerProfile;
 import me.junioraww.thighs.Main;
 import me.junioraww.thighs.config.LocaleManager;
 import me.junioraww.thighs.config.PluginConfig;
+import me.junioraww.thighs.service.DefaultSkins;
 import me.junioraww.thighs.service.MineSkinService;
 import me.junioraww.thighs.service.SkinManager;
 import me.junioraww.thighs.service.SocksRenderer;
@@ -29,14 +30,16 @@ public class SocksCommandHandler {
   private final SkinManager skinManager;
   private final SocksRenderer socksRenderer;
   private final MineSkinService mineSkinService;
+  private final DefaultSkins defaultSkins;
 
-  public SocksCommandHandler(Main plugin, PluginConfig config, LocaleManager localeManager, SkinManager skinManager, SocksRenderer socksRenderer, MineSkinService mineSkinService) {
+  public SocksCommandHandler(Main plugin, PluginConfig config, LocaleManager localeManager, SkinManager skinManager, SocksRenderer socksRenderer, MineSkinService mineSkinService, DefaultSkins defaultSkins) {
     this.plugin = plugin;
     this.config = config;
     this.localeManager = localeManager;
     this.skinManager = skinManager;
     this.socksRenderer = socksRenderer;
     this.mineSkinService = mineSkinService;
+    this.defaultSkins = defaultSkins;
   }
 
   public void handle(CommandSender sender, String label, String[] args) {
@@ -85,7 +88,7 @@ public class SocksCommandHandler {
 
     PlayerProfile profile = player.getPlayerProfile();
     URL skinUrl = profile.getTextures().getSkin();
-    if (skinUrl == null) {
+    if (skinUrl == null && !config.isDefaultSkinsEnabled()) {
       player.sendMessage(localeManager.getMessage(player, "no-skin"));
       return;
     }
@@ -98,8 +101,20 @@ public class SocksCommandHandler {
     player.sendMessage(localeManager.getMessage(player, "processing"));
 
     CompletableFuture
-      .supplyAsync(() -> renderSkinPng(skinUrl, requestedColors), mineSkinService.getExecutor())
-      .thenCompose(pngBytes -> mineSkinService.upload(pngBytes, playerName, variant))
+      .supplyAsync(() -> {
+        try {
+          if (skinUrl != null) {
+            byte[] pngBytes = renderSkinPng(skinUrl, requestedColors);
+            return new RenderedSkin(pngBytes, variant);
+          }
+          DefaultSkins.DefaultSkin defaultSkin = defaultSkins.resolve(uuid);
+          byte[] pngBytes = renderSkinPng(defaultSkin.image(), requestedColors);
+          return new RenderedSkin(pngBytes, defaultSkin.variant());
+        } catch (IOException e) {
+          throw new CompletionException(e);
+        }
+      }, mineSkinService.getExecutor())
+      .thenCompose(rendered -> mineSkinService.upload(rendered.pngBytes(), playerName, rendered.variant()))
       .whenComplete((result, ex) -> {
         skinManager.setProcessing(uuid, false);
 
@@ -140,20 +155,20 @@ public class SocksCommandHandler {
     return colors;
   }
 
-  private byte[] renderSkinPng(URL skinUrl, List<Color> requestedColors) {
-    try {
-      BufferedImage skinImage = ImageIO.read(skinUrl);
-      if (skinImage == null) throw new IOException("Failed to decode skin image");
-
-      BufferedImage renderedImage = socksRenderer.render(skinImage, requestedColors);
-
-      ByteArrayOutputStream baos = new ByteArrayOutputStream();
-      ImageIO.write(renderedImage, "png", baos);
-      return baos.toByteArray();
-    } catch (IOException e) {
-      throw new CompletionException(e);
-    }
+  private byte[] renderSkinPng(URL skinUrl, List<Color> requestedColors) throws IOException {
+    BufferedImage skinImage = ImageIO.read(skinUrl);
+    if (skinImage == null) throw new IOException("Failed to decode skin image");
+    return renderSkinPng(skinImage, requestedColors);
   }
+
+  private byte[] renderSkinPng(BufferedImage skinImage, List<Color> requestedColors) throws IOException {
+    BufferedImage renderedImage = socksRenderer.render(skinImage, requestedColors);
+    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+    ImageIO.write(renderedImage, "png", baos);
+    return baos.toByteArray();
+  }
+
+  private record RenderedSkin(byte[] pngBytes, String variant) {}
 
   private String unwrapMessage(Throwable ex) {
     Throwable cause = ex;
